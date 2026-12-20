@@ -13,9 +13,6 @@
     background: linear-gradient(135deg, #1e3c72, #2a5298);
   }
   h1 { color: #fff; text-align: center; margin: 4px 0 18px; font-size: 1.6rem; }
-  /* NEU: Eingabe-Tipp */
-  .hint { color: rgba(255,255,255,.85); text-align: center; margin: -8px auto 16px; max-width: 700px; font-size: .95rem; }
-  .hint[hidden] { display: none; }
   .board { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; max-width: 1100px; margin: 0 auto; }
   .card {
     position: relative; background: #fff; border-radius: 16px; padding: 44px 18px 22px; min-height: 170px;
@@ -61,8 +58,6 @@
 </head>
 <body>
 <h1 id="title">Aufgaben</h1>
-<!-- NEU: Eingabe-Tipp -->
-<p class="hint" id="hint" hidden>Tipp: Brüche als 3/4 · Dezimalzahlen mit Komma · Wurzeln als √2 oder sqrt(2) · π als pi · mehrere Lösungen mit „und“ trennen (z. B. 5 und -5)</p>
 <div class="board" id="board"></div>
 <div class="nav" id="nav" hidden>
   <button id="btnPrev">◀ Zurück</button>
@@ -88,12 +83,12 @@ function unpack(h) {
 
 /* ---------- Antwort prüfen (nur mit Prüfwert, die Lösung selbst ist nicht enthalten) ---------- */
 const normV = v => String(Number((Math.abs(v) < 1e-12 ? 0 : v).toPrecision(10)));
-function ansHash(v) {
-  const key = [...new Set([].concat(v).map(normV))].sort().join('|');
+function fnv(key) {
   let h = 0x811c9dc5;
   for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); }
   return ((h >>> 0) % 60466176).toString(36);
 }
+const ansHash = v => fnv([...new Set([].concat(v).map(normV))].sort().join('|'));
 
 function evalNum(s) {
   s = s.trim();
@@ -135,9 +130,7 @@ function evalNum(s) {
 }
 
 function parseAnswer(str) {
-  // GEÄNDERT: „sqrt“, „wurzel“ und „cbrt“ werden als Wurzelzeichen erkannt
   const s = str.toLowerCase().trim().replace(/[−–]/g, '-').replace(/[×·]/g, '*').replace(/[÷:]/g, '/')
-    .replace(/sqrt|wurzel/g, '√').replace(/cbrt/g, '∛')
     .replace(/°\s*c|cm\^?[23²³]?|°|%/g, '');
   const out = [];
   try {
@@ -204,8 +197,6 @@ function render() {
   const board = document.getElementById('board'), title = document.getElementById('title');
   board.textContent = '';
   document.getElementById('nav').hidden = rounds.length < 2;
-  // NEU: Tipp nur anzeigen, wenn es prüfbare Aufgaben gibt
-  document.getElementById('hint').hidden = !rounds.some(r => r.some(t => t.h));
   document.getElementById('btnPrev').disabled = cur === 0;
   document.getElementById('btnNext').disabled = cur >= rounds.length - 1;
   if (!rounds.length) {
@@ -231,7 +222,7 @@ function render() {
 
 function load() {
   try { rounds = unpack(location.hash.slice(1)); } catch { rounds = []; }
-  KEY = 'ans:' + location.hash.length + ':' + ansHash(location.hash.length);
+  KEY = 'ans:' + fnv(location.hash);
   try { saved = JSON.parse(sessionStorage.getItem(KEY)) || {}; } catch { saved = {}; }
   cur = 0;
   render();
